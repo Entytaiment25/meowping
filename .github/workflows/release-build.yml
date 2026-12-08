@@ -43,6 +43,7 @@ jobs:
       rustup toolchain install nightly-x86_64-pc-windows-gnu \
         --component rust-src --profile minimal
       rustup default nightly-x86_64-pc-windows-gnu
+      echo "RUSTUP_TOOLCHAIN=nightly-x86_64-pc-windows-gnu" >> "$GITHUB_ENV"
    - if: matrix.target == 'x86_64-pc-windows-gnu'
      shell: bash
      run: echo "C:\msys64\mingw64\bin" >> "$GITHUB_PATH"
