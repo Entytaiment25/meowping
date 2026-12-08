@@ -56,16 +56,16 @@ fn format_port_result(res: &PortResult, asn: &str, udp: bool, minimal: bool) -> 
     let prefix = if minimal {
         String::new()
     } else {
-        format!("{} ", "[MEOWPING]".magenta())
+        format!("{} ", "[MEOWPING]".prefix())
     };
 
     let (paint, detail): (fn(&str) -> String, &str) = match res.verdict {
-        PortVerdict::Open { .. } => (<str as Colorize>::green, ""),
-        PortVerdict::Closed => (<str as Colorize>::red, " closed (Port Unreachable)"),
+        PortVerdict::Open { .. } => (<str as Colorize>::success, ""),
+        PortVerdict::Closed => (<str as Colorize>::error, " closed (Port Unreachable)"),
         PortVerdict::NoResponse if udp => {
-            (<str as Colorize>::orange, " no response (open|filtered)")
+            (<str as Colorize>::warning, " no response (open|filtered)")
         }
-        PortVerdict::NoResponse => (<str as Colorize>::red, " timed out"),
+        PortVerdict::NoResponse => (<str as Colorize>::error, " timed out"),
     };
     let tail = match (res.verdict, show_asn) {
         (PortVerdict::Open { rtt_us }, true) => {
@@ -248,14 +248,14 @@ pub fn perform_host_scan(
     if minimal && !responsive_hosts.is_empty() {
         let entries = responsive_hosts
             .iter()
-            .map(|h| h.green())
+            .map(|h| h.success())
             .collect::<Vec<_>>()
             .join(", ");
         print_with_prefix(minimal, &format!("[{entries}]"));
     }
     let summary = format!(
         "Hosts responsive: {}/{}",
-        responsive_hosts.len().to_string().green(),
+        responsive_hosts.len().to_string().success(),
         hosts.len()
     );
     print_summary(minimal, &summary, proto_label, &stats);
@@ -277,7 +277,7 @@ fn aggregate(results: &[PortResult], ports: &[u16], minimal: bool, proto_label: 
     if minimal && !responsive_ports.is_empty() {
         let entries = responsive_ports
             .iter()
-            .map(|(h, p)| format!("{}:{}", h.green(), p.to_string().green()))
+            .map(|(h, p)| format!("{}:{}", h.success(), p.to_string().success()))
             .collect::<Vec<_>>()
             .join(", ");
         print_with_prefix(minimal, &format!("[{entries}]"));
@@ -285,7 +285,7 @@ fn aggregate(results: &[PortResult], ports: &[u16], minimal: bool, proto_label: 
 
     let summary = format!(
         "Ports responsive: {}/{} ({} unique ports)",
-        responsive_ports.len().to_string().green(),
+        responsive_ports.len().to_string().success(),
         stats.attempts(),
         ports.len()
     );
@@ -418,7 +418,7 @@ pub fn perform_multiport_subnet(
 ) {
     let attempts = attempts.max(1);
     let Some(first) = hosts.first() else {
-        let message = format!("{} has no usable host addresses", host_label.yellow());
+        let message = format!("{} has no usable host addresses", host_label.caution());
         print_with_prefix(minimal, &message);
         return;
     };
@@ -430,11 +430,11 @@ pub fn perform_multiport_subnet(
     let asn_suffix = if subnet_asn.is_empty() || subnet_asn == "no lookup" {
         String::new()
     } else {
-        format!(" [{}]", subnet_asn.green())
+        format!(" [{}]", subnet_asn.success())
     };
     let header = format!(
         "Scanning {} ({} hosts) x {} ports via {}{asn_suffix}",
-        host_label.bright_blue(),
+        host_label.highlight(),
         hosts.len(),
         ports.len(),
         if udp { "UDP" } else { "TCP" }

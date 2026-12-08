@@ -15,7 +15,7 @@ fn watch_minimal_line(results: &[ScanResult]) -> String {
     let entries = results
         .iter()
         .filter(|r| r.is_responsive())
-        .map(|r| r.host.to_string().green())
+        .map(|r| r.host.to_string().success())
         .collect::<Vec<_>>()
         .join(", ");
     format!("[{entries}]")
@@ -30,7 +30,7 @@ fn watch_round_lines(results: &[ScanResult], round: u64, minimal: bool) -> Vec<S
     let mut lines = Vec::with_capacity(results.len().div_ceil(WATCH_HOSTS_PER_ROW) + 1);
     lines.push(format!(
         "Round {round} - {}/{} up",
-        up.to_string().green(),
+        up.to_string().success(),
         results.len()
     ));
     for chunk in results.chunks(WATCH_HOSTS_PER_ROW) {

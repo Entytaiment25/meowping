@@ -1,4 +1,5 @@
 use std::io::IsTerminal;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static COLOR_ENABLED: AtomicBool = AtomicBool::new(true);
@@ -9,7 +10,7 @@ pub fn init_colors() {
     COLOR_ENABLED.store(enabled, Ordering::Relaxed);
 }
 
-fn colors_enabled() -> bool {
+pub fn colors_enabled() -> bool {
     COLOR_ENABLED.load(Ordering::Relaxed)
 }
 
@@ -39,68 +40,97 @@ pub mod fix_ansicolor {
     }
 }
 
+#[derive(Clone, Copy)]
+pub enum Role {
+    Success,
+    Error,
+    Warning,
+    Caution,
+    Highlight,
+    Prefix,
+}
+
+const ROLE_COUNT: usize = 6;
+
+impl Role {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "success" => Some(Self::Success),
+            "error" => Some(Self::Error),
+            "warning" => Some(Self::Warning),
+            "caution" => Some(Self::Caution),
+            "highlight" => Some(Self::Highlight),
+            "prefix" => Some(Self::Prefix),
+            _ => None,
+        }
+    }
+
+    const fn default_code(self) -> &'static str {
+        match self {
+            Self::Success => "32",
+            Self::Error => "31",
+            Self::Warning => "38;5;208",
+            Self::Caution => "33",
+            Self::Highlight => "94",
+            Self::Prefix => "35",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Rgb(u8, u8, u8);
+
+impl Rgb {
+    pub fn from_hex(value: &str) -> Option<Self> {
+        let hex = value.strip_prefix('#')?;
+        if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let channel = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+        Some(Self(channel(0)?, channel(2)?, channel(4)?))
+    }
+}
+
+static OVERRIDES: OnceLock<[Option<Rgb>; ROLE_COUNT]> = OnceLock::new();
+
+pub fn set_overrides(overrides: &[(Role, Rgb)]) {
+    let mut table = [None; ROLE_COUNT];
+    for &(role, rgb) in overrides {
+        table[role as usize] = Some(rgb);
+    }
+    let _ = OVERRIDES.set(table);
+}
+
 pub trait Colorize {
-    fn color(&self, color_code: &str) -> String;
-    fn green(&self) -> String {
-        self.color("\x1b[32m")
+    fn paint(&self, role: Role) -> String;
+    fn success(&self) -> String {
+        self.paint(Role::Success)
     }
-    fn red(&self) -> String {
-        self.color("\x1b[31m")
+    fn error(&self) -> String {
+        self.paint(Role::Error)
     }
-    fn bright_blue(&self) -> String {
-        self.color("\x1b[94m")
+    fn warning(&self) -> String {
+        self.paint(Role::Warning)
     }
-    fn yellow(&self) -> String {
-        self.color("\x1b[33m")
+    fn caution(&self) -> String {
+        self.paint(Role::Caution)
     }
-    fn orange(&self) -> String {
-        self.color("\x1b[38;5;208m")
+    fn highlight(&self) -> String {
+        self.paint(Role::Highlight)
     }
-    fn magenta(&self) -> String {
-        self.color("\x1b[35m")
+    fn prefix(&self) -> String {
+        self.paint(Role::Prefix)
     }
 }
 
 impl Colorize for str {
-    fn color(&self, color_code: &str) -> String {
+    fn paint(&self, role: Role) -> String {
         if !colors_enabled() {
             return self.to_string();
         }
-        format!("{}{}{}", color_code, self, "\x1b[0m")
-    }
-}
-
-use crate::parser::Parser;
-use std::fmt::Display;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HyperLink {
-    text: String,
-    link: String,
-}
-
-impl HyperLink {
-    pub fn new(text: impl AsRef<str>, link: impl AsRef<str>) -> Result<Self, String> {
-        let text = text.as_ref().to_owned();
-        let parsed_url = Parser::parse(link.as_ref()).map_err(|_| "Invalid URL".to_string())?;
-        let reconstructed_url = format!(
-            "{}://{}{}",
-            parsed_url.scheme, parsed_url.host, parsed_url.path
-        );
-
-        Ok(Self {
-            text,
-            link: reconstructed_url,
-        })
-    }
-}
-
-impl Display for HyperLink {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Self { text, link } = self;
-        if !colors_enabled() {
-            return write!(f, "{text}");
+        match OVERRIDES.get().and_then(|table| table[role as usize]) {
+            Some(Rgb(r, g, b)) => format!("\x1b[38;2;{r};{g};{b}m{self}\x1b[0m"),
+            None => format!("\x1b[{}m{self}\x1b[0m", role.default_code()),
         }
-        write!(f, "\x1b]8;;{link}\x1b\\{text}\x1b]8;;\x1b\\")
     }
 }

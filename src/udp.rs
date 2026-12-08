@@ -86,7 +86,7 @@ fn format_udp_status(
     let prefix = if minimal {
         String::new()
     } else {
-        format!("{} ", "[MEOWPING]".magenta())
+        format!("{} ", "[MEOWPING]".prefix())
     };
     let proto = "UDP";
 
@@ -96,20 +96,20 @@ fn format_udp_status(
             let body = if show_asn {
                 format!(
                     "{} ({}): {} protocol={} port={} bytes={}",
-                    ip.to_string().green(),
-                    asn.green(),
+                    ip.to_string().success(),
+                    asn.success(),
                     time_colored,
-                    proto.green(),
-                    port.to_string().green(),
+                    proto.success(),
+                    port.to_string().success(),
                     bytes
                 )
             } else {
                 format!(
                     "{}: {} protocol={} port={} bytes={}",
-                    ip.to_string().green(),
+                    ip.to_string().success(),
                     time_colored,
-                    proto.green(),
-                    port.to_string().green(),
+                    proto.success(),
+                    port.to_string().success(),
                     bytes
                 )
             };
@@ -119,17 +119,17 @@ fn format_udp_status(
             let body = if show_asn {
                 format!(
                     "{} closed (Port Unreachable) ({}): protocol={} port={}",
-                    ip.to_string().red(),
-                    asn.red(),
-                    proto.red(),
-                    port.to_string().red()
+                    ip.to_string().error(),
+                    asn.error(),
+                    proto.error(),
+                    port.to_string().error()
                 )
             } else {
                 format!(
                     "{} closed (Port Unreachable): protocol={} port={}",
-                    ip.to_string().red(),
-                    proto.red(),
-                    port.to_string().red()
+                    ip.to_string().error(),
+                    proto.error(),
+                    port.to_string().error()
                 )
             };
             format!("{prefix}{body}")
@@ -138,17 +138,17 @@ fn format_udp_status(
             let body = if show_asn {
                 format!(
                     "{} no response (open|filtered) ({}): protocol={} port={}",
-                    ip.to_string().orange(),
-                    asn.orange(),
-                    proto.orange(),
-                    port.to_string().orange()
+                    ip.to_string().warning(),
+                    asn.warning(),
+                    proto.warning(),
+                    port.to_string().warning()
                 )
             } else {
                 format!(
                     "{} no response (open|filtered): protocol={} port={}",
-                    ip.to_string().orange(),
-                    proto.orange(),
-                    port.to_string().orange()
+                    ip.to_string().warning(),
+                    proto.warning(),
+                    port.to_string().warning()
                 )
             };
             format!("{prefix}{body}")

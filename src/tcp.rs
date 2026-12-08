@@ -108,15 +108,15 @@ fn extract_asn_from_response(response_text: &str) -> Option<String> {
 pub fn print_ip_info(destination: &str, ip: &str, minimal: bool) {
     let message = format!(
         "Found IP address of domain {}: {}",
-        destination.green(),
-        ip.green()
+        destination.success(),
+        ip.success()
     );
     println!(
         "{}",
         if minimal {
             message
         } else {
-            format!("{} {}", "[MEOWPING]".magenta(), message)
+            format!("{} {}", "[MEOWPING]".prefix(), message)
         }
     );
 }
@@ -178,12 +178,12 @@ fn format_connection_status(
     let prefix = if minimal {
         String::new()
     } else {
-        format!("{} ", "[MEOWPING]".magenta())
+        format!("{} ", "[MEOWPING]".prefix())
     };
     let paint: fn(&str) -> String = if duration.is_some() {
-        str::green
+        str::success
     } else {
-        str::red
+        str::error
     };
     let asn_part = if show_asn {
         format!(" ({})", paint(asn))
@@ -191,7 +191,7 @@ fn format_connection_status(
         String::new()
     };
     let time = duration.map_or_else(
-        || format!("{:>TIME_COLUMN_WIDTH$}", "timed out").red(),
+        || format!("{:>TIME_COLUMN_WIDTH$}", "timed out").error(),
         |rtt| color_time_padded(micros(rtt), TIME_COLUMN_WIDTH),
     );
 

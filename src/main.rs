@@ -110,8 +110,8 @@ fn handle_multi_icmp(
             if !minimal {
                 println!(
                     "\n{} Scanning host: {}",
-                    "[MEOWPING]".magenta(),
-                    destination.green()
+                    "[MEOWPING]".prefix(),
+                    destination.success()
                 );
             }
             let _ = perform_icmp(
@@ -185,7 +185,7 @@ fn load_config(args: &mut Arguments) -> Result<Option<config::Config>, Box<dyn E
         Err(e) => {
             eprintln!(
                 "{} Ignoring '{}': {e}",
-                "[MEOWPING]".magenta(),
+                "[MEOWPING]".prefix(),
                 config_path.display()
             );
             Ok(None)
@@ -484,7 +484,7 @@ impl DnsRun {
     fn ping_all(&self, domains: &[String]) {
         for domain in domains {
             if let Err(e) = self.ping(domain) {
-                output::print_with_prefix(self.minimal, &format!("{domain}: {e}").red());
+                output::print_with_prefix(self.minimal, &format!("{domain}: {e}").error());
             }
         }
     }
@@ -547,6 +547,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let cfg = load_config(&mut args)?;
     let cfg = cfg.as_ref();
+    colors::set_overrides(cfg.map_or(&[][..], |c| c.colors.as_slice()));
 
     let SimpleFlags {
         minimal,

@@ -103,6 +103,14 @@ no_asn           = false
 dns_server       = 1.1.1.1:53
 classic_payload  = false
 
+[colors]
+success   = #50fa7b
+error     = #ff5555
+warning   = #ffb86c
+caution   = #f1fa8c
+highlight = #8be9fd
+prefix    = #ff79c6
+
 [headers]
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36
 Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
@@ -112,6 +120,7 @@ Accept-Language: en-US,en;q=0.9
 - Both sections are optional.
 - `[settings]` supports `minimal`, `no_asn`, `dns_server` (used by `-d`/`--dns`, accepts `ip` or `ip:port`, default `1.1.1.1:53`), and `classic_payload` (use a normal incrementing ICMP payload instead of the default `meow` payload, default `false`) — CLI flags always take precedence.
 - `[headers]` replaces the built-in defaults for `-s`/`--http` checks entirely. `Host` and `Connection: close` are always added automatically.
+- `[colors]` recolors the output by role: `success` (fast replies, open ports, hosts up), `error` (timeouts, errors, closed ports, hosts down), `warning` (replies of 250ms or more, open|filtered), `caution` (replies of 100 to 250ms, help section titles), `highlight` (stats numbers, help headings), `prefix` (the `[MEOWPING]` tag). Colors are hex (`#rrggbb`). Roles you leave out keep their default terminal colors, which follow your terminal theme. The `--help` screen is printed before the config loads, so it keeps the default colors.
 - Blank lines and lines starting with `#` are ignored.
 
 **For Linux users to get ICMP working.**

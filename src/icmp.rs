@@ -394,7 +394,7 @@ pub fn perform_icmp(
                 let time_str = color_time_padded(micros(rtt), TIME_COLUMN_WIDTH);
                 let msg = format!(
                     "Reply from {}: bytes={} icmp_seq={} time={} TTL={} Identifier={}",
-                    ip.to_string().green(),
+                    ip.to_string().success(),
                     bytes,
                     display_seq,
                     time_str,
@@ -418,7 +418,7 @@ pub fn perform_icmp(
                         ident
                     )
                 };
-                let message = msg.red();
+                let message = msg.error();
                 print_with_prefix(minimal, &message);
             }
         }

@@ -1,3 +1,4 @@
+use crate::colors::{Rgb, Role};
 use std::fs;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
@@ -8,12 +9,14 @@ pub struct Config {
     pub dns_server: Option<SocketAddr>,
     pub classic_payload: Option<bool>,
     pub http_headers: Vec<String>,
+    pub colors: Vec<(Role, Rgb)>,
 }
 
 #[derive(PartialEq)]
 enum Section {
     Settings,
     Headers,
+    Colors,
 }
 
 impl Config {
@@ -35,6 +38,7 @@ impl Config {
             dns_server: None,
             classic_payload: None,
             http_headers: Vec::new(),
+            colors: Vec::new(),
         };
         let mut section = Section::Headers;
 
@@ -52,7 +56,13 @@ impl Config {
                 continue;
             }
 
+            if line.eq_ignore_ascii_case("[colors]") {
+                section = Section::Colors;
+                continue;
+            }
+
             match section {
+                Section::Colors => config.apply_color(line, i + 1)?,
                 Section::Settings => config.apply_setting(line, i + 1)?,
                 Section::Headers => {
                     if !line.contains(':') {
@@ -72,11 +82,8 @@ impl Config {
 
     /// Applies one `key = value` line of the `[settings]` section.
     fn apply_setting(&mut self, line: &str, number: usize) -> Result<(), String> {
-        let (key, value) = line
-            .split_once('=')
-            .ok_or_else(|| format!("Config line {number}: expected 'key = value', got: {line}"))?;
-        let value = value.trim();
-        match key.trim() {
+        let (key, value) = split_key_value(line, number)?;
+        match key {
             "minimal" => self.minimal = Some(parse_bool(value, number)?),
             "no_asn" => self.no_asn = Some(parse_bool(value, number)?),
             "classic_payload" => self.classic_payload = Some(parse_bool(value, number)?),
@@ -85,6 +92,23 @@ impl Config {
         }
         Ok(())
     }
+
+    fn apply_color(&mut self, line: &str, number: usize) -> Result<(), String> {
+        let (key, value) = split_key_value(line, number)?;
+        let role = Role::from_name(key)
+            .ok_or_else(|| format!("Config line {number}: unknown color role '{key}'"))?;
+        let rgb = Rgb::from_hex(value).ok_or_else(|| {
+            format!("Config line {number}: expected a hex color like #ff5555, got '{value}'")
+        })?;
+        self.colors.push((role, rgb));
+        Ok(())
+    }
+}
+
+fn split_key_value(line: &str, number: usize) -> Result<(&str, &str), String> {
+    line.split_once('=')
+        .map(|(key, value)| (key.trim(), value.trim()))
+        .ok_or_else(|| format!("Config line {number}: expected 'key = value', got: {line}"))
 }
 
 fn parse_bool(s: &str, line: usize) -> Result<bool, String> {

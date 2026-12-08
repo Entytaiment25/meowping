@@ -130,10 +130,10 @@ fn format_dns_status(
             let time_colored = color_time(micros(*rtt));
             format!(
                 "{} : {} protocol=DNS domain={} rcode={} answers={}",
-                resolver.green(),
+                resolver.success(),
                 time_colored,
-                domain.green(),
-                "NOERROR".green(),
+                domain.success(),
+                "NOERROR".success(),
                 ancount
             )
         }
@@ -141,17 +141,17 @@ fn format_dns_status(
             let time_colored = color_time(micros(*rtt));
             format!(
                 "{} : {} protocol=DNS domain={} rcode={}",
-                resolver.orange(),
+                resolver.warning(),
                 time_colored,
-                domain.orange(),
-                rcode_name(*rcode).orange()
+                domain.warning(),
+                rcode_name(*rcode).warning()
             )
         }
         DnsOutcome::NoResponse => {
             format!(
                 "{} timed out: protocol=DNS domain={}",
-                resolver.red(),
-                domain.red()
+                resolver.error(),
+                domain.error()
             )
         }
     };

@@ -1,4 +1,6 @@
-use crate::colors::{Colorize, HyperLink};
+use crate::colors::{Colorize, colors_enabled};
+use crate::parser::Parser;
+use std::fmt::Display;
 use std::time::Duration;
 
 #[derive(Default)]
@@ -36,7 +38,7 @@ pub fn format_with_prefix(minimal: bool, message: &str) -> String {
     if minimal {
         message.to_string()
     } else {
-        format!("{} {}", "[MEOWPING]".magenta(), message)
+        format!("{} {}", "[MEOWPING]".prefix(), message)
     }
 }
 
@@ -80,17 +82,17 @@ pub fn print_statistics(protocol: &str, stats: &PingStats) {
     println!("\n{protocol} Ping statistics:");
     println!(
         "\tAttempted = {}, Successes = {}, Failures = {} ({} loss)",
-        count.to_string().bright_blue(),
-        successes.to_string().bright_blue(),
-        failed.to_string().bright_blue(),
-        hundredths(loss, "%").bright_blue()
+        count.to_string().highlight(),
+        successes.to_string().highlight(),
+        failed.to_string().highlight(),
+        hundredths(loss, "%").highlight()
     );
     println!("Approximate round trip times:");
     println!(
         "\tMinimum = {}, Maximum = {}, Average = {}",
-        format_ms(min_time).bright_blue(),
-        format_ms(stats.max_us).bright_blue(),
-        format_ms(avg_time).bright_blue()
+        format_ms(min_time).highlight(),
+        format_ms(stats.max_us).highlight(),
+        format_ms(avg_time).highlight()
     );
 }
 
@@ -103,24 +105,24 @@ pub fn color_time(micros: u64) -> String {
 pub fn color_time_padded(micros: u64, width: usize) -> String {
     let msg = format!("{:>width$}", format_ms(micros));
     match micros {
-        t if t >= 250_000 => msg.orange(),
-        t if t >= 100_000 => msg.yellow(),
-        _ => msg.green(),
+        t if t >= 250_000 => msg.warning(),
+        t if t >= 100_000 => msg.caution(),
+        _ => msg.success(),
     }
 }
 
 pub fn print_help() {
     let name = env!("CARGO_PKG_NAME");
-    let version = env!("CARGO_PKG_VERSION").bright_blue();
+    let version = env!("CARGO_PKG_VERSION").highlight();
     println!(
         "{name} {version} - A flexible ping utility Tool written in Rust, that is focused on being size efficient and fast."
     );
     println!(
         "\n{}: {} <destination> [options]",
-        "Usage".bright_blue(),
+        "Usage".highlight(),
         name
     );
-    println!("\n{}:", "Options".bright_blue());
+    println!("\n{}:", "Options".highlight());
     println!("    -h, --help                Prints the Help Menu");
     println!("    -V, --version             Prints the version");
     println!(
@@ -143,52 +145,52 @@ pub fn print_help() {
         "    -C, --config [path]       Load settings from a config file (default: meowping.conf next to the executable)"
     );
 
-    println!("\n{}", "Examples:".bright_blue());
+    println!("\n{}", "Examples:".highlight());
 
-    println!("\n  {}:", "Single Host Ping".yellow());
+    println!("\n  {}:", "Single Host Ping".caution());
     println!("    {name} google.com");
     println!("    {name} 8.8.8.8 -c 10");
     println!("    {name} 2606:4700:4700::1111");
 
-    println!("\n  {}:", "TCP Port Check".yellow());
+    println!("\n  {}:", "TCP Port Check".caution());
     println!("    {name} example.com -p 443");
     println!("    {name} 192.168.1.1 -p 22 -t 2000");
 
-    println!("\n  {}:", "UDP Port Probe".yellow());
+    println!("\n  {}:", "UDP Port Probe".caution());
     println!("    {name} 1.1.1.1 -p 53 -u");
     println!("    {name} time.google.com -p 123 -u -c 3");
 
-    println!("\n  {}:", "Multi-Port Probe".yellow());
+    println!("\n  {}:", "Multi-Port Probe".caution());
     println!("    {name} 1.1.1.1 -p 53,80,443");
     println!("    {name} example.com -p 22,80,443,8080");
     println!("    {name} 192.168.1.1 -p 20-25");
     println!("    {name} 1.1.1.1 -p 53,80,443 -u");
     println!("    {name} 192.168.1.0/28 -p 80,443");
 
-    println!("\n  {}:", "DNS Ping".yellow());
+    println!("\n  {}:", "DNS Ping".caution());
     println!("    {name} google.com -d");
     println!("    {name} google.com,cloudflare.com -d -c 5");
 
-    println!("\n  {}:", "HTTP/HTTPS Check".yellow());
+    println!("\n  {}:", "HTTP/HTTPS Check".caution());
     println!("    {name} https://example.com -s");
     println!("    {name} example.com -s -c 5");
 
-    println!("\n  {}:", "Multi-Ping (Multiple Destinations)".yellow());
+    println!("\n  {}:", "Multi-Ping (Multiple Destinations)".caution());
     println!("    {name} google.com,cloudflare.com,1.1.1.1 -c 2");
     println!("    {name} \"8.8.8.8,1.1.1.1,9.9.9.9\" -c 10");
 
-    println!("\n  {}:", "Subnet Scanning".yellow());
+    println!("\n  {}:", "Subnet Scanning".caution());
     println!("    {name} 192.168.1.0/24");
     println!("    {name} 10.0.0.0/28 -c 3");
     println!("    {name} 192.168.1.0/24 -p 80");
     println!("    {name} 2001:db8::/120");
     println!("    {name} fe80::/112 -p 22");
 
-    println!("\n{}:", "IPv6 Support".bright_blue());
+    println!("\n{}:", "IPv6 Support".highlight());
     println!("    MeowPing supports IPv6 addresses for all connection types (ICMP, TCP, HTTP)");
     println!("    IPv6 subnet scanning is supported up to /112 prefix length");
 
-    println!("\n{}:", "Notes".bright_blue());
+    println!("\n{}:", "Notes".highlight());
     println!(
         "    • Subnet scans continuously re-probe and live-update host statuses (Ctrl+C to stop) unless -c is specified"
     );
@@ -212,6 +214,38 @@ pub fn print_welcome() {
     じしf_,)ノ
 "
     )
-    .magenta();
+    .prefix();
     println!("{message}");
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HyperLink {
+    text: String,
+    link: String,
+}
+
+impl HyperLink {
+    pub fn new(text: impl AsRef<str>, link: impl AsRef<str>) -> Result<Self, String> {
+        let text = text.as_ref().to_owned();
+        let parsed_url = Parser::parse(link.as_ref()).map_err(|_| "Invalid URL".to_string())?;
+        let reconstructed_url = format!(
+            "{}://{}{}",
+            parsed_url.scheme, parsed_url.host, parsed_url.path
+        );
+
+        Ok(Self {
+            text,
+            link: reconstructed_url,
+        })
+    }
+}
+
+impl Display for HyperLink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self { text, link } = self;
+        if !colors_enabled() {
+            return write!(f, "{text}");
+        }
+        write!(f, "\x1b]8;;{link}\x1b\\{text}\x1b]8;;\x1b\\")
+    }
 }

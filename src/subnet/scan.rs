@@ -94,17 +94,17 @@ impl ScanResult {
     pub(super) fn format(&self, minimal: bool) -> String {
         match self.verdict {
             ScanVerdict::Open { rtt_us } => {
-                let colored_ip = self.host.to_string().green();
+                let colored_ip = self.host.to_string().success();
                 if minimal {
                     colored_ip
                 } else {
                     format!("{} {}", colored_ip, color_time(rtt_us))
                 }
             }
-            ScanVerdict::Down => self.host.to_string().red(),
-            ScanVerdict::UdpClosed => format!("{} closed", self.host.to_string().red()),
+            ScanVerdict::Down => self.host.to_string().error(),
+            ScanVerdict::UdpClosed => format!("{} closed", self.host.to_string().error()),
             ScanVerdict::UdpNoResponse => {
-                format!("{} open|filtered", self.host.to_string().orange())
+                format!("{} open|filtered", self.host.to_string().warning())
             }
         }
     }
@@ -194,7 +194,7 @@ pub(super) fn format_scan_header(
 ) -> String {
     let mut message = format!(
         "{verb} {} ({} hosts) via {}",
-        subnet_notation.bright_blue(),
+        subnet_notation.highlight(),
         host_count,
         protocol
     );
@@ -213,7 +213,7 @@ pub(super) fn format_scan_header(
 pub(super) fn print_host_summary(total: usize, responsive: usize, minimal: bool) {
     let summary = format!(
         "Hosts responsive: {}/{}",
-        responsive.to_string().green(),
+        responsive.to_string().success(),
         total
     );
     print_with_prefix(minimal, &summary);
@@ -224,7 +224,7 @@ pub(super) fn print_responsive_minimal(hosts: &[IpAddr], responsive: &[bool], mi
         .iter()
         .zip(responsive)
         .filter(|&(_, &up)| up)
-        .map(|(ip, _)| ip.to_string().green())
+        .map(|(ip, _)| ip.to_string().success())
         .collect::<Vec<_>>();
     if entries.is_empty() {
         return;
@@ -244,20 +244,20 @@ pub(super) struct ScanConfig {
 
 fn print_empty_or_too_large(cfg: &ScanConfig, hosts: &[IpAddr]) -> bool {
     if cfg.host_count == 0 {
-        let message = format!("{} has no usable host addresses", cfg.notation.yellow());
+        let message = format!("{} has no usable host addresses", cfg.notation.caution());
         print_with_prefix(cfg.minimal, &message);
         return true;
     }
     if cfg.too_large {
         let message = format!(
             "{} has too many addresses to scan (max /112 supported)",
-            cfg.notation.yellow()
+            cfg.notation.caution()
         );
         print_with_prefix(cfg.minimal, &message);
         return true;
     }
     if hosts.is_empty() {
-        let message = format!("{} has no usable host addresses", cfg.notation.yellow());
+        let message = format!("{} has no usable host addresses", cfg.notation.caution());
         print_with_prefix(cfg.minimal, &message);
         return true;
     }

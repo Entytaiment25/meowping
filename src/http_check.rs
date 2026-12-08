@@ -45,7 +45,7 @@ fn check_http_status(
             let formatted = if minimal {
                 message
             } else {
-                format!("{} {}", "[MEOWPING]".magenta(), message)
+                format!("{} {}", "[MEOWPING]".prefix(), message)
             };
 
             if is_online {
@@ -73,7 +73,7 @@ fn check_http_status(
             let error_msg = if minimal {
                 simplified_error.to_string()
             } else {
-                format!("{} {}", "[MEOWPING]".magenta(), simplified_error)
+                format!("{} {}", "[MEOWPING]".prefix(), simplified_error)
             };
             Err(error_msg.into())
         }
