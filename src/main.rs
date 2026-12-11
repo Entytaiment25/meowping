@@ -160,6 +160,21 @@ fn handle_single_destination(ctx: &ProbeCtx<'_>, port: Option<u16>) -> Result<()
     )
 }
 
+fn init_config(args: &mut Arguments) -> Result<bool, Box<dyn Error>> {
+    let path = match args.opt_flag_with_optional_value(["--init-config"]) {
+        OptionalFlagValue::Present(path) => std::path::PathBuf::from(path),
+        OptionalFlagValue::PresentWithoutValue => config::Config::default_path(),
+        OptionalFlagValue::Missing => return Ok(false),
+    };
+    config::Config::write_template(&path)?;
+    println!(
+        "{} Created config file '{}'",
+        "[MEOWPING]".prefix(),
+        path.display()
+    );
+    Ok(true)
+}
+
 fn load_config(args: &mut Arguments) -> Result<Option<config::Config>, Box<dyn Error>> {
     let (config_path, missing_ok, parse_fatal) =
         match args.opt_flag_with_optional_value(["-C", "--config"]) {
@@ -507,7 +522,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), Box<dyn Error>> {
     let mut args = Arguments::from_env();
 
-    if print_help_or_version(&args) {
+    if print_help_or_version(&args) || init_config(&mut args)? {
         return Ok(());
     }
 

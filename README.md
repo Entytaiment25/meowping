@@ -52,6 +52,7 @@ OPTIONS:
     -r, --rdns                Show the reverse DNS (PTR) name of the host for TCP/UDP (resolver: dns_server in config)
         --no-update-check     Skip the daily check for a newer release on GitHub
     -C, --config [path]       Load settings from a config file (default: meowping.conf next to the executable)
+        --init-config [path]  Write a starter config file and exit (default: meowping.conf next to the executable)
 ```
 
 
@@ -115,7 +116,7 @@ UDP is connectionless, so the probe resolves into three states: a response means
 
 ## Config File
 
-Place a `meowping.conf` next to the executable to set persistent defaults and custom HTTP headers, no flag needed. Pass `--config /path/to/file.conf` to use a different file instead.
+Place a `meowping.conf` next to the executable to set persistent defaults and custom HTTP headers, no flag needed. Pass `--config /path/to/file.conf` to use a different file instead. Run `meowping --init-config` to write a starter file with every option commented out (or `--init-config /path/to/file.conf` for another location). It never overwrites an existing file.
 
 ```ini
 # meowping.conf

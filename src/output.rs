@@ -155,6 +155,9 @@ pub fn print_help() {
     println!(
         "    -C, --config [path]       Load settings from a config file (default: meowping.conf next to the executable)"
     );
+    println!(
+        "        --init-config [path]  Write a starter config file and exit (default: meowping.conf next to the executable)"
+    );
 
     println!("\n{}", "Examples:".highlight());
 
