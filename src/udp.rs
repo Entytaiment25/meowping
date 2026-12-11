@@ -166,28 +166,8 @@ fn outcome_rtt(outcome: &ProbeOutcome) -> Option<u64> {
     }
 }
 
-pub fn perform_udp_multi_scan(
-    hosts: &[String],
-    port: u16,
-    timeout_ms: u64,
-    attempts_per_host: usize,
-    minimal: bool,
-    no_asn: bool,
-) {
-    crate::multiport::perform_host_scan(
-        hosts,
-        port,
-        true,
-        timeout_ms,
-        attempts_per_host,
-        minimal,
-        no_asn,
-    );
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::time::Instant;
 
     #[test]
@@ -197,7 +177,7 @@ mod tests {
             .map(ToString::to_string)
             .collect();
         let start = Instant::now();
-        perform_udp_multi_scan(&hosts, 9, 200, 2, true, true);
+        crate::multiport::perform_host_scan(&hosts, 9, true, 200, 2, true, true);
         let elapsed = start.elapsed();
         assert!(
             elapsed.as_secs() < 4,

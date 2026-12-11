@@ -97,34 +97,27 @@ impl AsnLookup {
     }
 
     pub fn rdns(&self) -> Option<&str> {
-        let slot = self.rdns.as_ref()?;
-        let deadline = Instant::now() + Duration::from_millis(25);
-        loop {
-            if let Some(name) = slot.get() {
-                return name.as_deref();
-            }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return None;
-            }
-            thread::park_timeout(left);
-        }
+        get_with_timeout(self.rdns.as_ref()?)?.as_deref()
     }
 
     /// The label so far. Cached, private and `-a` lookups finish within the grace
     /// period, so only a real network lookup can leave the first lines without it.
     pub fn label(&self) -> &str {
-        let deadline = Instant::now() + Duration::from_millis(25);
-        loop {
-            if let Some(org) = self.result.get() {
-                return org;
-            }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return "";
-            }
-            thread::park_timeout(left);
+        get_with_timeout(&self.result).map_or("", String::as_str)
+    }
+}
+
+fn get_with_timeout<T>(slot: &OnceLock<T>) -> Option<&T> {
+    let deadline = Instant::now() + Duration::from_millis(25);
+    loop {
+        if let Some(value) = slot.get() {
+            return Some(value);
         }
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return None;
+        }
+        thread::park_timeout(left);
     }
 }
 
@@ -256,25 +249,6 @@ pub fn perform_tcp(
     Ok(())
 }
 
-pub fn perform_tcp_multi_scan(
-    hosts: &[String],
-    port: u16,
-    timeout_ms: u64,
-    attempts_per_host: usize,
-    minimal: bool,
-    no_asn: bool,
-) {
-    crate::multiport::perform_host_scan(
-        hosts,
-        port,
-        false,
-        timeout_ms,
-        attempts_per_host,
-        minimal,
-        no_asn,
-    );
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,7 +274,7 @@ mod tests {
             .map(ToString::to_string)
             .collect();
         let start = Instant::now();
-        perform_tcp_multi_scan(&hosts, 1, 200, 2, true, true);
+        crate::multiport::perform_host_scan(&hosts, 1, false, 200, 2, true, true);
         let elapsed = start.elapsed();
         assert!(
             elapsed.as_secs() < 4,

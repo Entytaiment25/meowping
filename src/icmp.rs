@@ -103,6 +103,15 @@ mod platform {
         Ok((received, send_time.elapsed()))
     }
 
+    fn echo_packet(kind: u8, ident: u16, seq: u16, payload: &[u8; 24]) -> [u8; 32] {
+        let mut packet = [0u8; 32];
+        packet[0] = kind;
+        packet[4..6].copy_from_slice(&ident.to_be_bytes());
+        packet[6..8].copy_from_slice(&seq.to_be_bytes());
+        packet[8..].copy_from_slice(payload);
+        packet
+    }
+
     pub fn ping_once_ipv6(
         ip: Ipv6Addr,
         seq: u16,
@@ -116,18 +125,7 @@ mod platform {
         sock.set_read_timeout((!timeout.is_zero()).then_some(timeout))?;
         let _ = set_ttl_v6(&sock, ttl);
 
-        let identifier = ident;
-
-        let mut packet = [0u8; 32];
-        packet[0] = 128;
-        packet[1] = 0;
-        packet[2] = 0;
-        packet[3] = 0;
-        packet[4] = (identifier >> 8) as u8;
-        packet[5] = (identifier & 0xff) as u8;
-        packet[6] = (seq >> 8) as u8;
-        packet[7] = (seq & 0xff) as u8;
-        packet[8..].copy_from_slice(payload);
+        let packet = echo_packet(128, ident, seq, payload);
 
         let mut buf = [0u8; 1500];
         let (n, rtt) = send_and_receive(&sock, &packet, SocketAddr::new(ip.into(), 0), &mut buf)?;
@@ -142,8 +140,7 @@ mod platform {
         let r_id = u16::from_be_bytes([view[4], view[5]]);
         let r_seq = u16::from_be_bytes([view[6], view[7]]);
 
-        if icmp_type != 129 || icmp_code != 0 || (!is_dgram && (r_id != identifier || r_seq != seq))
-        {
+        if icmp_type != 129 || icmp_code != 0 || (!is_dgram && (r_id != ident || r_seq != seq)) {
             return Err(io::Error::other("Unexpected ICMPv6 reply"));
         }
 
@@ -163,22 +160,10 @@ mod platform {
         sock.set_read_timeout((!timeout.is_zero()).then_some(timeout))?;
         let _ = sock.set_ttl(u32::from(ttl));
 
-        let identifier = ident;
+        let mut packet = echo_packet(8, ident, seq, payload);
 
-        let mut packet = [0u8; 32];
-        packet[0] = 8;
-        packet[1] = 0;
-        packet[2] = 0;
-        packet[3] = 0;
-        packet[4] = (identifier >> 8) as u8;
-        packet[5] = (identifier & 0xff) as u8;
-        packet[6] = (seq >> 8) as u8;
-        packet[7] = (seq & 0xff) as u8;
-        packet[8..].copy_from_slice(payload);
-
-        let csum = icmp_checksum(&packet);
-        packet[2] = (csum >> 8) as u8;
-        packet[3] = (csum & 0xff) as u8;
+        let csum = icmp_checksum(&packet).to_be_bytes();
+        packet[2..4].copy_from_slice(&csum);
 
         let mut buf = [0u8; 1500];
         let (n, rtt) = send_and_receive(&sock, &packet, SocketAddr::new(ip.into(), 0), &mut buf)?;
@@ -200,7 +185,7 @@ mod platform {
         let icmp_code = icmp[1];
         let r_id = u16::from_be_bytes([icmp[4], icmp[5]]);
         let r_seq = u16::from_be_bytes([icmp[6], icmp[7]]);
-        if icmp_type != 0 || icmp_code != 0 || (!is_dgram && (r_id != identifier || r_seq != seq)) {
+        if icmp_type != 0 || icmp_code != 0 || (!is_dgram && (r_id != ident || r_seq != seq)) {
             return Err(io::Error::other("Unexpected ICMP reply"));
         }
 

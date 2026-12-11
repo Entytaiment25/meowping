@@ -36,8 +36,8 @@ use http_check::perform_http_check;
 use icmp::{CLASSIC_ICMP_PAYLOAD, DEFAULT_IDENT, DEFAULT_TTL, MEOW_ICMP_PAYLOAD, perform_icmp};
 use parser::{Extracted, Parser, parse_multiple_destinations, parse_ports};
 use subnet::{Ipv4Subnet, Ipv6Subnet, ProbeKind, Subnet, perform_subnet_scan};
-use tcp::{perform_tcp, perform_tcp_multi_scan};
-use udp::{perform_udp, perform_udp_multi_scan};
+use tcp::perform_tcp;
+use udp::perform_udp;
 
 #[cfg(target_os = "windows")]
 use colors::fix_ansicolor;
@@ -109,16 +109,10 @@ fn resolve_destination(dest: &str, minimal: bool) -> Option<String> {
 }
 
 #[inline(never)]
-fn handle_multi_icmp(
-    destinations: &[String],
-    timeout: u64,
-    attempts: usize,
-    minimal: bool,
-    payload: &[u8; 24],
-) {
-    for dest in destinations {
-        if let Some(destination) = resolve_destination(dest, minimal) {
-            if !minimal {
+fn handle_multi_icmp(ctx: &ProbeCtx<'_>) {
+    for dest in ctx.destinations {
+        if let Some(destination) = resolve_destination(dest, ctx.minimal) {
+            if !ctx.minimal {
                 println!(
                     "\n{}Scanning host: {}",
                     output::line_prefix(false),
@@ -127,74 +121,43 @@ fn handle_multi_icmp(
             }
             let _ = perform_icmp(
                 &destination,
-                timeout,
+                ctx.timeout,
                 DEFAULT_TTL,
                 DEFAULT_IDENT,
-                attempts,
-                payload,
-                minimal,
+                ctx.per_host_attempts,
+                ctx.payload,
+                ctx.minimal,
             );
         }
     }
 }
 
 #[inline(never)]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "mirrors the CLI flags one to one, a params struct would only rename them"
-)]
-fn handle_single_destination(
-    destination_input: &str,
-    port: Option<u16>,
-    udp: bool,
-    timeout: u64,
-    count: usize,
-    minimal: bool,
-    no_asn: bool,
-    rdns_server: Option<std::net::SocketAddr>,
-    payload: &[u8; 24],
-) -> Result<(), Box<dyn Error>> {
-    let Some(destination) = resolve_destination(destination_input, minimal) else {
+fn handle_single_destination(ctx: &ProbeCtx<'_>, port: Option<u16>) -> Result<(), Box<dyn Error>> {
+    let Some(destination) = resolve_destination(ctx.destination_input, ctx.minimal) else {
         return Ok(());
     };
-
-    match port {
-        Some(p) => {
-            if udp {
-                perform_udp(
-                    &destination,
-                    p,
-                    timeout,
-                    count,
-                    minimal,
-                    no_asn,
-                    rdns_server,
-                )?;
-            } else {
-                perform_tcp(
-                    &destination,
-                    p,
-                    timeout,
-                    count,
-                    minimal,
-                    no_asn,
-                    rdns_server,
-                )?;
-            }
-        }
-        None => {
-            perform_icmp(
-                &destination,
-                timeout,
-                DEFAULT_TTL,
-                DEFAULT_IDENT,
-                count,
-                payload,
-                minimal,
-            )?;
-        }
-    }
-    Ok(())
+    let Some(p) = port else {
+        return perform_icmp(
+            &destination,
+            ctx.timeout,
+            DEFAULT_TTL,
+            DEFAULT_IDENT,
+            ctx.count,
+            ctx.payload,
+            ctx.minimal,
+        );
+    };
+    let probe = if ctx.udp { perform_udp } else { perform_tcp };
+    probe(
+        &destination,
+        p,
+        ctx.timeout,
+        ctx.count,
+        ctx.minimal,
+        ctx.no_asn,
+        ctx.rdns_server,
+    )
 }
 
 fn load_config(args: &mut Arguments) -> Result<Option<config::Config>, Box<dyn Error>> {
@@ -346,48 +309,18 @@ fn run_host_dispatch(ctx: &ProbeCtx<'_>, port: Option<u16>) -> Result<(), Box<dy
         return Ok(());
     }
 
-    if ctx.is_multi {
-        match port {
-            None => handle_multi_icmp(
-                ctx.destinations,
-                ctx.timeout,
-                ctx.per_host_attempts,
-                ctx.minimal,
-                ctx.payload,
-            ),
-            Some(p) if ctx.udp => {
-                perform_udp_multi_scan(
-                    ctx.destinations,
-                    p,
-                    ctx.timeout,
-                    ctx.per_host_attempts,
-                    ctx.minimal,
-                    ctx.no_asn,
-                );
-            }
-            Some(p) => {
-                perform_tcp_multi_scan(
-                    ctx.destinations,
-                    p,
-                    ctx.timeout,
-                    ctx.per_host_attempts,
-                    ctx.minimal,
-                    ctx.no_asn,
-                );
-            }
-        }
-    } else {
-        handle_single_destination(
-            ctx.destination_input,
-            port,
+    match (ctx.is_multi, port) {
+        (true, None) => handle_multi_icmp(ctx),
+        (true, Some(p)) => multiport::perform_host_scan(
+            ctx.destinations,
+            p,
             ctx.udp,
             ctx.timeout,
-            ctx.count,
+            ctx.per_host_attempts,
             ctx.minimal,
             ctx.no_asn,
-            ctx.rdns_server,
-            ctx.payload,
-        )?;
+        ),
+        (false, _) => handle_single_destination(ctx, port)?,
     }
     Ok(())
 }

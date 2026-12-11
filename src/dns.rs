@@ -200,6 +200,14 @@ fn parse_ptr_response(buf: &[u8], expected_id: u16) -> Option<String> {
     None
 }
 
+fn query_id() -> u16 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0xABCD, |d| {
+            u16::try_from(d.subsec_nanos() & 0xFFFF).unwrap_or(0xABCD)
+        })
+}
+
 pub fn reverse_lookup(ip: IpAddr, timeout: Duration, dns_server: SocketAddr) -> Option<String> {
     let private = match ip {
         IpAddr::V4(v4) => v4.is_private() || v4.is_link_local(),
@@ -208,11 +216,7 @@ pub fn reverse_lookup(ip: IpAddr, timeout: Duration, dns_server: SocketAddr) -> 
     if private || ip.is_loopback() || ip.is_unspecified() {
         return None;
     }
-    let id = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0x5A5A, |d| {
-            u16::try_from(d.subsec_nanos() & 0xFFFF).unwrap_or(0x5A5A)
-        });
+    let id = query_id();
     let query = build_query_typed(id, &ptr_name(ip), QTYPE_PTR)?;
     let (buf, _) = exchange(&query, timeout, dns_server)?;
     parse_ptr_response(&buf, id)
@@ -277,11 +281,7 @@ pub fn perform_dns(
         }
     };
 
-    let seed = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0xABCD, |d| {
-            u16::try_from(d.subsec_nanos() & 0xFFFF).unwrap_or(0xABCD)
-        });
+    let seed = query_id();
     let timeout_dur = Duration::from_millis(timeout);
 
     let mut stats = PingStats::default();
