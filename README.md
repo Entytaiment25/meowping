@@ -14,10 +14,15 @@ MeowPing is a command-line utility for testing network connectivity using ICMP e
 - Colorful and visually appealing output, now for the response time as well.
 - Display of connection statistics including success rate, minimum, maximum, and average connection times.
 - Works with IPv4, IPv6 and Domains.
+- Optional reverse DNS (PTR) names next to TCP and UDP results.
+- Optional timestamps on every result line and logging to a file.
+- Daily update check that can be turned off.
 
 ## Third-Party Services
 
 **Disclaimer:** For TCP and UDP connections, MeowPing retrieves ASN/organization data from https://ipinfo.io. Use `-a`/`--no-asn` to disable these API calls and use static data instead. Lookups are cached for 7 days in `meowping/asn.cache` under your user cache folder (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux, `%LOCALAPPDATA%` on Windows); `-a` skips both the lookup and the cache. Delete the file to clear it.
+
+**Reverse DNS:** With `-r`/`--rdns` MeowPing sends one PTR query for the target to the `dns_server` from the config (default `1.1.1.1`). It is off by default, and private or loopback addresses are never looked up.
 
 **Update check:** Once a day MeowPing asks the GitHub API (https://api.github.com) for the latest release in the background and remembers the answer in `meowping/update.cache` in the same cache folder. If a newer version exists, the next run prints a notice under the banner. It never delays pinging and is skipped with `-m`. Turn it off with `--no-update-check` or `update_check = false` in the config.
 
@@ -90,6 +95,18 @@ OPTIONS:
 `-p`/`--port` accepts a single port, a comma-separated list, and `start-end` ranges (e.g. `20-25`); it expands and dedups them, then probes the host × port matrix concurrently (32 at a time). Each port is reported on its own line and an aggregate `Ports responsive: X/Y` summary follows. Subnet × port matrices are capped at 4096 probes to keep large ranges from running away.
 
 UDP is connectionless, so the probe resolves into three states: a response means **open**, an ICMP *Port Unreachable* means **closed**, and silence within the timeout is reported as **open\|filtered** (the service may be up but ignoring an unknown payload, the port may be filtered, or the datagram may simply be lost). MeowPing uses a connected socket so the kernel surfaces that ICMP error as a definitive "closed" without needing raw sockets or privileges.
+
+**Reverse DNS, timestamps and logging:**
+```powershell
+# Show the PTR name of the host next to each result
+./meowping 1.1.1.1 -p 443 -r
+
+# Prefix every result line with the local date and time
+./meowping https://example.com -s -T
+
+# Also append the output (without colors) to a log file; each run starts with a header line
+./meowping 1.1.1.1 -p 443 -T -l meowping.log
+```
 
 **Disable ASN lookups for privacy:**
 ```powershell
