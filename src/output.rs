@@ -151,6 +151,7 @@ pub fn print_help() {
     println!(
         "    -r, --rdns                Show the reverse DNS (PTR) name of the host for TCP/UDP (resolver: dns_server in config)"
     );
+    println!("        --no-update-check     Skip the daily check for a newer release on GitHub");
     println!(
         "    -C, --config [path]       Load settings from a config file (default: meowping.conf next to the executable)"
     );

@@ -129,7 +129,11 @@ impl AsnLookup {
 }
 
 fn extract_asn_from_response(response_text: &str) -> Option<String> {
-    let start = response_text.find("\"org\"")?;
+    json_string(response_text, "org")
+}
+
+pub fn json_string(response_text: &str, key: &str) -> Option<String> {
+    let start = response_text.find(&format!("\"{key}\""))?;
     let start = response_text[start..]
         .find(':')
         .map_or(0, |i| start + i + 1);

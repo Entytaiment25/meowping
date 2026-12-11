@@ -19,6 +19,8 @@ MeowPing is a command-line utility for testing network connectivity using ICMP e
 
 **Disclaimer:** For TCP and UDP connections, MeowPing retrieves ASN/organization data from https://ipinfo.io. Use `-a`/`--no-asn` to disable these API calls and use static data instead. Lookups are cached for 7 days in `meowping/asn.cache` under your user cache folder (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux, `%LOCALAPPDATA%` on Windows); `-a` skips both the lookup and the cache. Delete the file to clear it.
 
+**Update check:** Once a day MeowPing asks the GitHub API (https://api.github.com) for the latest release in the background and remembers the answer in `meowping/update.cache` in the same cache folder. If a newer version exists, the next run prints a notice under the banner. It never delays pinging and is skipped with `-m`. Turn it off with `--no-update-check` or `update_check = false` in the config.
+
 ## Usage
 
 MeowPing offers a simple command-line interface with various options:
@@ -43,6 +45,7 @@ OPTIONS:
     -T, --timestamp           Prefix every result line with the local date and time
     -l, --log <file>          Also append the output to a log file (without colors)
     -r, --rdns                Show the reverse DNS (PTR) name of the host for TCP/UDP (resolver: dns_server in config)
+        --no-update-check     Skip the daily check for a newer release on GitHub
     -C, --config [path]       Load settings from a config file (default: meowping.conf next to the executable)
 ```
 
@@ -106,6 +109,7 @@ no_asn           = false
 rdns             = false
 timestamp        = false
 log_file         = meowping.log
+update_check     = true
 dns_server       = 1.1.1.1:53
 classic_payload  = false
 
@@ -124,7 +128,7 @@ Accept-Language: en-US,en;q=0.9
 ```
 
 - Both sections are optional.
-- `[settings]` supports `minimal`, `no_asn`, `rdns` (same as `-r`/`--rdns`), `timestamp` (same as `-T`/`--timestamp`), `log_file` (same as `-l`/`--log`), `dns_server` (used by `-d`/`--dns` and `-r`/`--rdns`, accepts `ip` or `ip:port`, default `1.1.1.1:53`), and `classic_payload` (use a normal incrementing ICMP payload instead of the default `meow` payload, default `false`) — CLI flags always take precedence.
+- `[settings]` supports `minimal`, `no_asn`, `rdns` (same as `-r`/`--rdns`), `timestamp` (same as `-T`/`--timestamp`), `log_file` (same as `-l`/`--log`), `update_check` (set `false` to turn off the update check, same as `--no-update-check`), `dns_server` (used by `-d`/`--dns` and `-r`/`--rdns`, accepts `ip` or `ip:port`, default `1.1.1.1:53`), and `classic_payload` (use a normal incrementing ICMP payload instead of the default `meow` payload, default `false`) — CLI flags always take precedence.
 - `[headers]` replaces the built-in defaults for `-s`/`--http` checks entirely. `Host` and `Connection: close` are always added automatically.
 - `[colors]` recolors the output by role: `success` (fast replies, open ports, hosts up), `error` (timeouts, errors, closed ports, hosts down), `warning` (replies of 250ms or more, open|filtered), `caution` (replies of 100 to 250ms, help section titles), `highlight` (stats numbers, help headings), `prefix` (the `[MEOWPING]` tag). Colors are hex (`#rrggbb`). Roles you leave out keep their default terminal colors, which follow your terminal theme. The `--help` screen is printed before the config loads, so it keeps the default colors.
 - Blank lines and lines starting with `#` are ignored.

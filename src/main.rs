@@ -27,6 +27,7 @@ mod parser;
 mod subnet;
 mod tcp;
 mod udp;
+mod update;
 
 use cli::{Arguments, OptionalFlagValue};
 use colors::Colorize;
@@ -615,6 +616,10 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     if !minimal {
         output::print_welcome();
+        if !args.contains(["--no-update-check"]) && cfg.and_then(|c| c.update_check).unwrap_or(true)
+        {
+            update::check();
+        }
     }
     if let Some(path) = log_path {
         logfile::open(&path)?;
