@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 pub struct Config {
     pub minimal: Option<bool>,
     pub no_asn: Option<bool>,
+    pub rdns: Option<bool>,
     pub dns_server: Option<SocketAddr>,
     pub classic_payload: Option<bool>,
     pub http_headers: Vec<String>,
@@ -35,6 +36,7 @@ impl Config {
         let mut config = Self {
             minimal: None,
             no_asn: None,
+            rdns: None,
             dns_server: None,
             classic_payload: None,
             http_headers: Vec::new(),
@@ -86,6 +88,7 @@ impl Config {
         match key {
             "minimal" => self.minimal = Some(parse_bool(value, number)?),
             "no_asn" => self.no_asn = Some(parse_bool(value, number)?),
+            "rdns" => self.rdns = Some(parse_bool(value, number)?),
             "classic_payload" => self.classic_payload = Some(parse_bool(value, number)?),
             "dns_server" => self.dns_server = Some(parse_dns_server(value, number)?),
             unknown => return Err(format!("Config line {number}: unknown setting '{unknown}'")),

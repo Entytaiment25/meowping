@@ -142,6 +142,9 @@ pub fn print_help() {
     );
     println!("    -a, --no-asn              Disable ASN/organization lookups (use static data)");
     println!(
+        "    -r, --rdns                Show the reverse DNS (PTR) name of the host for TCP/UDP (resolver: dns_server in config)"
+    );
+    println!(
         "    -C, --config [path]       Load settings from a config file (default: meowping.conf next to the executable)"
     );
 

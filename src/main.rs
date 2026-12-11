@@ -140,6 +140,7 @@ fn handle_single_destination(
     count: usize,
     minimal: bool,
     no_asn: bool,
+    rdns_server: Option<std::net::SocketAddr>,
     payload: &[u8; 24],
 ) -> Result<(), Box<dyn Error>> {
     let Some(destination) = resolve_destination(destination_input, minimal) else {
@@ -149,9 +150,25 @@ fn handle_single_destination(
     match port {
         Some(p) => {
             if udp {
-                perform_udp(&destination, p, timeout, count, minimal, no_asn)?;
+                perform_udp(
+                    &destination,
+                    p,
+                    timeout,
+                    count,
+                    minimal,
+                    no_asn,
+                    rdns_server,
+                )?;
             } else {
-                perform_tcp(&destination, p, timeout, count, minimal, no_asn)?;
+                perform_tcp(
+                    &destination,
+                    p,
+                    timeout,
+                    count,
+                    minimal,
+                    no_asn,
+                    rdns_server,
+                )?;
             }
         }
         None => {
@@ -249,6 +266,7 @@ struct ProbeCtx<'a> {
     per_host_attempts: usize,
     minimal: bool,
     no_asn: bool,
+    rdns_server: Option<std::net::SocketAddr>,
     explicit_count: bool,
     payload: &'a [u8; 24],
 }
@@ -356,6 +374,7 @@ fn run_host_dispatch(ctx: &ProbeCtx<'_>, port: Option<u16>) -> Result<(), Box<dy
             ctx.count,
             ctx.minimal,
             ctx.no_asn,
+            ctx.rdns_server,
             ctx.payload,
         )?;
     }
@@ -416,6 +435,7 @@ struct SimpleFlags {
     minimal: bool,
     http_check: bool,
     no_asn: bool,
+    rdns: bool,
     udp: bool,
     dns_server: std::net::SocketAddr,
     payload: &'static [u8; 24],
@@ -426,6 +446,7 @@ fn parse_simple_flags(args: &Arguments, cfg: Option<&config::Config>) -> SimpleF
         args.contains(["-m", "--minimal"]) || cfg.and_then(|c| c.minimal).unwrap_or(false);
     let http_check = args.contains(["-s", "--http"]);
     let no_asn = args.contains(["-a", "--no-asn"]) || cfg.and_then(|c| c.no_asn).unwrap_or(false);
+    let rdns = args.contains(["-r", "--rdns"]) || cfg.and_then(|c| c.rdns).unwrap_or(false);
     let udp = args.contains(["-u", "--udp"]);
     let dns_server = cfg
         .and_then(|c| c.dns_server)
@@ -439,6 +460,7 @@ fn parse_simple_flags(args: &Arguments, cfg: Option<&config::Config>) -> SimpleF
         minimal,
         http_check,
         no_asn,
+        rdns,
         udp,
         dns_server,
         payload,
@@ -553,6 +575,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         minimal,
         http_check,
         no_asn,
+        rdns,
         udp,
         dns_server,
         payload,
@@ -619,6 +642,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         per_host_attempts,
         minimal,
         no_asn,
+        rdns_server: rdns.then_some(dns_server),
         explicit_count,
         payload,
     };

@@ -1,5 +1,6 @@
 use crate::asn_cache;
 use crate::colors::Colorize;
+use crate::dns;
 use crate::https;
 use crate::output::{PingStats, TIME_COLUMN_WIDTH, color_time_padded, micros, print_statistics};
 use std::error::Error;
@@ -57,23 +58,57 @@ pub fn fetch_asn(ip: &str, no_api: bool, timeout: u64) -> Result<String, Box<dyn
 /// Until the result arrives the label is empty and lines are printed without it.
 pub struct AsnLookup {
     result: Arc<OnceLock<String>>,
+    rdns: Option<Arc<OnceLock<Option<String>>>>,
+}
+
+fn spawn_into<T: Send + Sync + 'static>(
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Arc<OnceLock<T>> {
+    let result = Arc::new(OnceLock::new());
+    let slot = Arc::clone(&result);
+    let waiter = thread::current();
+    thread::spawn(move || {
+        let _ = slot.set(job());
+        waiter.unpark();
+    });
+    result
 }
 
 impl AsnLookup {
-    pub fn spawn(ip: String, no_api: bool, timeout: u64) -> Self {
-        let result = Arc::new(OnceLock::new());
-        let slot = Arc::clone(&result);
-        let waiter = thread::current();
-        thread::spawn(move || {
-            let org = fetch_asn(&ip, no_api, timeout).unwrap_or_else(|_| "Unknown ASN".to_string());
-            let _ = slot.set(org);
-            waiter.unpark();
+    pub fn spawn(ip: String, no_api: bool, timeout: u64, rdns_server: Option<SocketAddr>) -> Self {
+        let rdns = rdns_server.and_then(|server| {
+            let addr: IpAddr = ip.parse().ok()?;
+            Some(spawn_into(move || {
+                dns::reverse_lookup(addr, Duration::from_millis(timeout), server)
+            }))
         });
-        Self { result }
+        let result = spawn_into(move || {
+            fetch_asn(&ip, no_api, timeout).unwrap_or_else(|_| "Unknown ASN".to_string())
+        });
+        Self { result, rdns }
     }
 
     pub fn label_final(&self) -> &str {
         self.result.wait()
+    }
+
+    pub fn rdns_final(&self) -> Option<&str> {
+        self.rdns.as_ref()?.wait().as_deref()
+    }
+
+    pub fn rdns(&self) -> Option<&str> {
+        let slot = self.rdns.as_ref()?;
+        let deadline = Instant::now() + Duration::from_millis(25);
+        loop {
+            if let Some(name) = slot.get() {
+                return name.as_deref();
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            thread::park_timeout(left);
+        }
     }
 
     /// The label so far. Cached, private and `-a` lookups finish within the grace
@@ -135,12 +170,13 @@ pub fn perform_connection(
         let duration = measure_connection_time(ip_lookup, port, timeout);
         stats.record(duration.is_some(), duration.map(micros));
 
-        let label = if attempt_idx + 1 == count {
-            asn.label_final()
+        let (label, rdns) = if attempt_idx + 1 == count {
+            (asn.label_final(), asn.rdns_final())
         } else {
-            asn.label()
+            (asn.label(), asn.rdns())
         };
-        let status_message = format_connection_status(ip_lookup, label, port, duration, minimal);
+        let status_message =
+            format_connection_status(ip_lookup, label, rdns, port, duration, minimal);
         println!("{status_message}");
 
         if attempt_idx + 1 != count {
@@ -170,6 +206,7 @@ pub fn tcp_connect_once(ip: IpAddr, port: u16, timeout: u64) -> Option<Duration>
 fn format_connection_status(
     ip_lookup: SocketAddr,
     asn: &str,
+    rdns: Option<&str>,
     port: u16,
     duration: Option<Duration>,
     minimal: bool,
@@ -190,13 +227,14 @@ fn format_connection_status(
     } else {
         String::new()
     };
+    let rdns_part = rdns.map_or_else(String::new, |name| format!(" (rDNS: {})", paint(name)));
     let time = duration.map_or_else(
         || format!("{:>TIME_COLUMN_WIDTH$}", "timed out").error(),
         |rtt| color_time_padded(micros(rtt), TIME_COLUMN_WIDTH),
     );
 
     format!(
-        "{prefix}{}{asn_part}: {time} protocol={} port={}",
+        "{prefix}{}{asn_part}{rdns_part}: {time} protocol={} port={}",
         paint(&ip_lookup.ip().to_string()),
         paint("TCP"),
         paint(&port.to_string())
@@ -210,6 +248,7 @@ pub fn perform_tcp(
     count: usize,
     minimal: bool,
     no_asn: bool,
+    rdns_server: Option<SocketAddr>,
 ) -> Result<(), Box<dyn Error>> {
     let ip_lookup = resolve_ip(destination, port)?;
 
@@ -217,7 +256,7 @@ pub fn perform_tcp(
         print_ip_info(destination, &ip_lookup.ip().to_string(), minimal);
     }
 
-    let asn = AsnLookup::spawn(ip_lookup.ip().to_string(), no_asn, timeout);
+    let asn = AsnLookup::spawn(ip_lookup.ip().to_string(), no_asn, timeout, rdns_server);
     let stats = perform_connection(ip_lookup, port, timeout, count, &asn, minimal);
     print_statistics("TCP", &stats);
 

@@ -2,6 +2,7 @@ use crate::colors::Colorize;
 use crate::output::{PingStats, TIME_COLUMN_WIDTH, color_time_padded, micros, print_statistics};
 use crate::tcp::{AsnLookup, resolve_ip};
 use std::borrow::Cow;
+use std::fmt::Write as _;
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::thread::sleep;
@@ -78,6 +79,7 @@ pub fn udp_probe_once(addr: SocketAddr, payload: &[u8], timeout: Duration) -> Pr
 fn format_udp_status(
     ip: IpAddr,
     asn: &str,
+    rdns: Option<&str>,
     port: u16,
     outcome: &ProbeOutcome,
     minimal: bool,
@@ -88,72 +90,34 @@ fn format_udp_status(
     } else {
         format!("{} ", "[MEOWPING]".prefix())
     };
-    let proto = "UDP";
+    let paint: fn(&str) -> String = match outcome {
+        ProbeOutcome::Open { .. } => str::success,
+        ProbeOutcome::Closed => str::error,
+        ProbeOutcome::NoResponse => str::warning,
+    };
+    let mut notes = String::new();
+    if show_asn {
+        let _ = write!(notes, " ({})", paint(asn));
+    }
+    if let Some(name) = rdns {
+        let _ = write!(notes, " (rDNS: {})", paint(name));
+    }
+    let ip = paint(&ip.to_string());
+    let tail = format!(
+        "protocol={} port={}",
+        paint("UDP"),
+        paint(&port.to_string())
+    );
 
-    match outcome {
+    let body = match outcome {
         ProbeOutcome::Open { rtt, bytes } => {
             let time_colored = color_time_padded(micros(*rtt), TIME_COLUMN_WIDTH);
-            let body = if show_asn {
-                format!(
-                    "{} ({}): {} protocol={} port={} bytes={}",
-                    ip.to_string().success(),
-                    asn.success(),
-                    time_colored,
-                    proto.success(),
-                    port.to_string().success(),
-                    bytes
-                )
-            } else {
-                format!(
-                    "{}: {} protocol={} port={} bytes={}",
-                    ip.to_string().success(),
-                    time_colored,
-                    proto.success(),
-                    port.to_string().success(),
-                    bytes
-                )
-            };
-            format!("{prefix}{body}")
+            format!("{ip}{notes}: {time_colored} {tail} bytes={bytes}")
         }
-        ProbeOutcome::Closed => {
-            let body = if show_asn {
-                format!(
-                    "{} closed (Port Unreachable) ({}): protocol={} port={}",
-                    ip.to_string().error(),
-                    asn.error(),
-                    proto.error(),
-                    port.to_string().error()
-                )
-            } else {
-                format!(
-                    "{} closed (Port Unreachable): protocol={} port={}",
-                    ip.to_string().error(),
-                    proto.error(),
-                    port.to_string().error()
-                )
-            };
-            format!("{prefix}{body}")
-        }
-        ProbeOutcome::NoResponse => {
-            let body = if show_asn {
-                format!(
-                    "{} no response (open|filtered) ({}): protocol={} port={}",
-                    ip.to_string().warning(),
-                    asn.warning(),
-                    proto.warning(),
-                    port.to_string().warning()
-                )
-            } else {
-                format!(
-                    "{} no response (open|filtered): protocol={} port={}",
-                    ip.to_string().warning(),
-                    proto.warning(),
-                    port.to_string().warning()
-                )
-            };
-            format!("{prefix}{body}")
-        }
-    }
+        ProbeOutcome::Closed => format!("{ip} closed (Port Unreachable){notes}: {tail}"),
+        ProbeOutcome::NoResponse => format!("{ip} no response (open|filtered){notes}: {tail}"),
+    };
+    format!("{prefix}{body}")
 }
 
 pub fn perform_udp(
@@ -163,6 +127,7 @@ pub fn perform_udp(
     count: usize,
     minimal: bool,
     no_asn: bool,
+    rdns_server: Option<SocketAddr>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let ip_lookup = resolve_ip(destination, port)?;
 
@@ -170,7 +135,7 @@ pub fn perform_udp(
         crate::tcp::print_ip_info(destination, &ip_lookup.ip().to_string(), minimal);
     }
 
-    let asn = AsnLookup::spawn(ip_lookup.ip().to_string(), no_asn, timeout);
+    let asn = AsnLookup::spawn(ip_lookup.ip().to_string(), no_asn, timeout, rdns_server);
     let payload = probe_payload(port);
     let timeout_dur = Duration::from_millis(timeout);
 
@@ -179,12 +144,12 @@ pub fn perform_udp(
     for attempt_idx in 0..count {
         let outcome = udp_probe_once(ip_lookup, &payload, timeout_dur);
         let is_open = matches!(outcome, ProbeOutcome::Open { .. });
-        let label = if attempt_idx + 1 == count {
-            asn.label_final()
+        let (label, rdns) = if attempt_idx + 1 == count {
+            (asn.label_final(), asn.rdns_final())
         } else {
-            asn.label()
+            (asn.label(), asn.rdns())
         };
-        let entry = format_udp_status(ip_lookup.ip(), label, port, &outcome, minimal);
+        let entry = format_udp_status(ip_lookup.ip(), label, rdns, port, &outcome, minimal);
         println!("{entry}");
 
         stats.record(is_open, outcome_rtt(&outcome));
