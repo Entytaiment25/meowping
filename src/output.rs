@@ -34,12 +34,17 @@ impl PingStats {
     }
 }
 
-pub fn format_with_prefix(minimal: bool, message: &str) -> String {
-    if minimal {
-        message.to_string()
-    } else {
-        format!("{} {}", "[MEOWPING]".prefix(), message)
+pub fn line_prefix(minimal: bool) -> String {
+    match (minimal, crate::logfile::timestamp()) {
+        (true, None) => String::new(),
+        (true, Some(stamp)) => format!("{stamp} "),
+        (false, None) => format!("{} ", "[MEOWPING]".prefix()),
+        (false, Some(stamp)) => format!("{} {stamp} ", "[MEOWPING]".prefix()),
     }
+}
+
+pub fn format_with_prefix(minimal: bool, message: &str) -> String {
+    format!("{}{message}", line_prefix(minimal))
 }
 
 pub fn print_with_prefix(minimal: bool, message: &str) {
@@ -141,6 +146,8 @@ pub fn print_help() {
         "    -d, --dns                 DNS ping: time A record lookups for the destination (resolver: dns_server in config, default 1.1.1.1)"
     );
     println!("    -a, --no-asn              Disable ASN/organization lookups (use static data)");
+    println!("    -T, --timestamp           Prefix every result line with the local date and time");
+    println!("    -l, --log <file>          Also append the output to a log file (without colors)");
     println!(
         "    -r, --rdns                Show the reverse DNS (PTR) name of the host for TCP/UDP (resolver: dns_server in config)"
     );

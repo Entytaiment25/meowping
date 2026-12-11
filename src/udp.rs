@@ -85,11 +85,7 @@ fn format_udp_status(
     minimal: bool,
 ) -> String {
     let show_asn = !asn.is_empty() && (!minimal || asn != "no lookup");
-    let prefix = if minimal {
-        String::new()
-    } else {
-        format!("{} ", "[MEOWPING]".prefix())
-    };
+    let prefix = crate::output::line_prefix(minimal);
     let paint: fn(&str) -> String = match outcome {
         ProbeOutcome::Open { .. } => str::success,
         ProbeOutcome::Closed => str::error,

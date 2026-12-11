@@ -53,11 +53,7 @@ fn verdict_from_udp(outcome: ProbeOutcome) -> PortVerdict {
 fn format_port_result(res: &PortResult, asn: &str, udp: bool, minimal: bool) -> String {
     let proto = if udp { "UDP" } else { "TCP" };
     let show_asn = !asn.is_empty();
-    let prefix = if minimal {
-        String::new()
-    } else {
-        format!("{} ", "[MEOWPING]".prefix())
-    };
+    let prefix = crate::output::line_prefix(minimal);
 
     let (paint, detail): (fn(&str) -> String, &str) = match res.verdict {
         PortVerdict::Open { .. } => (<str as Colorize>::success, ""),

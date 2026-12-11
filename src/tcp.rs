@@ -146,14 +146,7 @@ pub fn print_ip_info(destination: &str, ip: &str, minimal: bool) {
         destination.success(),
         ip.success()
     );
-    println!(
-        "{}",
-        if minimal {
-            message
-        } else {
-            format!("{} {}", "[MEOWPING]".prefix(), message)
-        }
-    );
+    println!("{}", crate::output::format_with_prefix(minimal, &message));
 }
 
 pub fn perform_connection(
@@ -212,11 +205,7 @@ fn format_connection_status(
     minimal: bool,
 ) -> String {
     let show_asn = !asn.is_empty() && (!minimal || asn != "no lookup");
-    let prefix = if minimal {
-        String::new()
-    } else {
-        format!("{} ", "[MEOWPING]".prefix())
-    };
+    let prefix = crate::output::line_prefix(minimal);
     let paint: fn(&str) -> String = if duration.is_some() {
         str::success
     } else {

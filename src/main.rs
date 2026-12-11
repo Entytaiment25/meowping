@@ -3,6 +3,15 @@
 
 use std::{error::Error, net::IpAddr, process::ExitCode};
 
+macro_rules! println {
+    () => {
+        $crate::logfile::emit("")
+    };
+    ($($arg:tt)*) => {
+        $crate::logfile::emit(&format!($($arg)*))
+    };
+}
+
 mod asn_cache;
 mod cli;
 mod colors;
@@ -11,6 +20,7 @@ mod dns;
 mod http_check;
 mod https;
 mod icmp;
+mod logfile;
 mod multiport;
 mod output;
 mod parser;
@@ -109,8 +119,8 @@ fn handle_multi_icmp(
         if let Some(destination) = resolve_destination(dest, minimal) {
             if !minimal {
                 println!(
-                    "\n{} Scanning host: {}",
-                    "[MEOWPING]".prefix(),
+                    "\n{}Scanning host: {}",
+                    output::line_prefix(false),
                     destination.success()
                 );
             }
@@ -584,6 +594,13 @@ fn run() -> Result<(), Box<dyn Error>> {
     let timeout = parse_timeout(&mut args)?;
     let (count, explicit_count) = parse_count(&mut args)?;
     let ports = parse_port_option(&mut args)?;
+    let log_path = args
+        .opt_value_from_str::<std::path::PathBuf, 2>(["-l", "--log"])
+        .map_err(|e| -> Box<dyn Error> { e.into() })?
+        .or_else(|| cfg.and_then(|c| c.log_file.clone()));
+    if args.contains(["-T", "--timestamp"]) || cfg.and_then(|c| c.timestamp).unwrap_or(false) {
+        logfile::enable_timestamps();
+    }
 
     let destination_input = read_destination(&mut args)?;
     let ResolvedTargets {
@@ -598,6 +615,9 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     if !minimal {
         output::print_welcome();
+    }
+    if let Some(path) = log_path {
+        logfile::open(&path)?;
     }
 
     if http_check {

@@ -1,4 +1,3 @@
-use crate::colors::Colorize;
 use crate::https;
 use std::error::Error;
 use std::thread::sleep;
@@ -42,11 +41,7 @@ fn check_http_status(
             };
 
             let message = format!("{url} is {status_text}. HTTP status: {status}");
-            let formatted = if minimal {
-                message
-            } else {
-                format!("{} {}", "[MEOWPING]".prefix(), message)
-            };
+            let formatted = crate::output::format_with_prefix(minimal, &message);
 
             if is_online {
                 Ok(formatted)
@@ -70,11 +65,7 @@ fn check_http_status(
                 _ => &error_str,
             };
 
-            let error_msg = if minimal {
-                simplified_error.to_string()
-            } else {
-                format!("{} {}", "[MEOWPING]".prefix(), simplified_error)
-            };
+            let error_msg = crate::output::format_with_prefix(minimal, simplified_error);
             Err(error_msg.into())
         }
     }
