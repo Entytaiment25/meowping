@@ -119,9 +119,8 @@ pub fn color_time_padded(micros: u64, width: usize) -> String {
 pub fn print_help() {
     let name = env!("CARGO_PKG_NAME");
     let version = env!("CARGO_PKG_VERSION").highlight();
-    println!(
-        "{name} {version} - A flexible ping utility Tool written in Rust, that is focused on being size efficient and fast."
-    );
+    let description = env!("CARGO_PKG_DESCRIPTION");
+    println!("{name} {version} - {description}");
     println!(
         "\n{}: {} <destination> [options]",
         "Usage".highlight(),

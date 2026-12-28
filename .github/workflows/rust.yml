@@ -48,7 +48,7 @@ jobs:
 
   runs-on: ${{ matrix.os }}
   steps:
-   - uses: actions/checkout@v4
+   - uses: actions/checkout@v7
    - name: Install Linux TLS build dependencies
      if: runner.os == 'Linux'
      run: |
@@ -66,8 +66,11 @@ jobs:
       rustup default nightly-x86_64-pc-windows-gnu
       echo "C:\msys64\mingw64\bin" >> "$GITHUB_PATH"
    - name: Build
-     run: cargo build --release --verbose
+     run: cargo build --locked --release --verbose
    - name: Run tests
-     run: cargo test --verbose
+     run: cargo test --locked --verbose
    - name: Run feature tests
      run: ./.ci/feature-tests.sh
+   - name: Test optional vendored OpenSSL
+     if: matrix.target == 'x86_64-unknown-linux-gnu'
+     run: cargo test --locked --features vendored

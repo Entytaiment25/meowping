@@ -2,11 +2,11 @@ cargo-features = ["panic-immediate-abort", "profile-rustflags"]
 
 [package]
 name = "meowping"
-version = "2.0.27"
+version = "2.0.28"
 authors = ["Entytaiment25"]
 edition = "2024"
 rust-version = "1.100.0"
-description = " A flexible ping utility Tool written in Rust, that is focused on being size efficient and fast."
+description = "A compact, fast command-line tool for ICMP, TCP, UDP, DNS and HTTP(S) connectivity checks."
 repository = "https://github.com/entytaiment25/meowping"
 license = "MIT"
 keywords = ["icmp", "tcp", "udp", "http", "ping"]
@@ -35,7 +35,7 @@ vendored = ["native-tls/vendored"]
 native-tls = { version = "0.2.18", features = ["alpn"] }
 
 [target.'cfg(unix)'.dependencies]
-libc = { version = "0.2.191" }
+libc = { version = "0.2.192" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = [
