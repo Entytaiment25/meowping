@@ -33,7 +33,7 @@ jobs:
   strategy:
    matrix:
     include:
-     - os: ubuntu-latest
+     - os: ubuntu-24.04-arm
        target: aarch64-unknown-linux-gnu
      - os: windows-latest
        target: x86_64-pc-windows-gnu
@@ -49,6 +49,11 @@ jobs:
   runs-on: ${{ matrix.os }}
   steps:
    - uses: actions/checkout@v4
+   - name: Install Linux TLS build dependencies
+     if: runner.os == 'Linux'
+     run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
    - uses: dtolnay/rust-toolchain@nightly
      with:
       targets: ${{ matrix.target }}

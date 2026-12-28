@@ -158,6 +158,10 @@ sudo setcap cap_net_raw+ep ./meowping
 ```
 ## Installation
 
+**Linux and HTTPS**
+
+Prebuilt Linux binaries use the system OpenSSL 3 libraries (`libssl.so.3` and `libcrypto.so.3`). For source builds on Ubuntu or Debian, install `pkg-config` and `libssl-dev`. To compile OpenSSL into the binary instead, use `cargo install meowping --features vendored` with a C compiler, Make and Perl installed. Both variants support HTTPS and use the system trust store.
+
 **For Anyone via Cargo**
 ```bash
 cargo install meowping

@@ -33,6 +33,11 @@ jobs:
   runs-on: ${{ matrix.os }}
   steps:
    - uses: actions/checkout@v4
+   - name: Install Linux TLS build dependencies
+     if: runner.os == 'Linux'
+     run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
    - uses: dtolnay/rust-toolchain@nightly
      with:
       targets: ${{ matrix.target }}
@@ -100,6 +105,11 @@ jobs:
   runs-on: ubuntu-latest
   steps:
    - uses: actions/checkout@v4
+   - name: Install Linux TLS build dependencies
+     if: runner.os == 'Linux'
+     run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
    - uses: dtolnay/rust-toolchain@nightly
      with:
       components: rust-src
@@ -115,6 +125,11 @@ jobs:
    id-token: write
   steps:
    - uses: actions/checkout@v4
+   - name: Install Linux TLS build dependencies
+     if: runner.os == 'Linux'
+     run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
    - uses: dtolnay/rust-toolchain@nightly
      with:
       components: rust-src

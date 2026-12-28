@@ -28,11 +28,11 @@ panic = "immediate-abort"
 strip = "symbols"
 rustflags = ["-Zfmt-debug=none"]
 
-[dependencies]
-native-tls = { version = "0.2.18" }
+[features]
+vendored = ["native-tls/vendored"]
 
-[target.'cfg(target_os = "linux")'.dependencies]
-native-tls = { version = "0.2.18", features = ["vendored"] }
+[dependencies]
+native-tls = "0.2.18"
 
 [target.'cfg(unix)'.dependencies]
 libc = { version = "0.2.191" }
