@@ -32,7 +32,7 @@ rustflags = ["-Zfmt-debug=none"]
 vendored = ["native-tls/vendored"]
 
 [dependencies]
-native-tls = "0.2.18"
+native-tls = { version = "0.2.18", features = ["alpn"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = { version = "0.2.191" }

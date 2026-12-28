@@ -91,7 +91,9 @@ fn fetch_response(
     let stream = connect_tcp(host, port, timeout)?;
     let request = build_request(host, path, headers);
     if tls {
-        let connector = TlsConnector::new()?;
+        let connector = TlsConnector::builder()
+            .request_alpns(&["http/1.1"])
+            .build()?;
         let mut ssl_stream = connector.connect(host, stream)?;
         ssl_stream.write_all(request.as_bytes())?;
         read_response(&mut ssl_stream)
